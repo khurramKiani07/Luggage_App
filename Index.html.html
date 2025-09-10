@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Luggage Log</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .scanner-card {
+            background-color: white;
+            border-radius: 1rem;
+            padding: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: all 0.3s ease-in-out;
+        }
+        .btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Custom file input */
+        .file-input-wrapper {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+        }
+        .file-input-wrapper input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+        .file-input-label {
+            display: inline-block;
+            cursor: pointer;
+        }
+        .table-responsive {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.75);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 1.5rem;
+            border-radius: 1rem;
+            max-width: 90vw;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body class="antialiased text-gray-800">
+
+    <div id="app" class="container mx-auto p-4 md:p-8 max-w-4xl">
+        <div class="scanner-card">
+            <header class="text-center mb-8">
+                <h1 class="text-3xl md:text-4xl font-bold text-gray-900">Luggage Tag Scanner</h1>
+                <p class="text-gray-600 mt-2">Upload a photo of a luggage tag to automatically log the details.</p>
+            </header>
+
+            <div class="max-w-lg mx-auto">
+                <!-- Image Upload -->
+                <div class="mb-6">
+                    <label for="image-upload" class="block text-sm font-medium text-gray-700 mb-2">Luggage Tag Image:</label>
+                    <div class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                        <div class="space-y-1 text-center">
+                            <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                                <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            <div class="flex text-sm text-gray-600 justify-center">
+                                <label for="image-upload" class="file-input-label relative bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500">
+                                    <span>Upload a file</span>
+                                    <input id="image-upload" name="image-upload" type="file" class="sr-only" accept="image/*">
+                                </label>
+                                <p class="pl-1">or drag and drop</p>
+                            </div>
+                            <p id="file-name" class="text-xs text-gray-500">PNG, JPG, GIF up to 10MB</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Camera Button -->
+                <div class="text-center mb-8">
+                     <button id="camera-btn" class="btn bg-blue-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-blue-600 flex items-center justify-center mx-auto">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M2 6a2 2 0 012-2h1.586a2 2 0 011.414.586l1.414 1.414A2 2 0 0010.828 6H14a2 2 0 012 2v6a2 2 0 01-2 2H4a2 2 0 01-2-2V6z" />
+                          <path d="M15 9a1 1 0 11-2 0 1 1 0 012 0z" />
+                        </svg>
+                        Take Picture
+                    </button>
+                </div>
+
+
+                <!-- Action Buttons -->
+                <div class="flex items-center justify-center space-x-4 mb-8">
+                    <button id="extract-btn" class="btn bg-indigo-600 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Extract Info
+                    </button>
+                     <button id="clear-btn" class="btn bg-gray-200 text-gray-700 font-bold py-2 px-6 rounded-lg shadow-md hover:bg-gray-300">
+                        Clear
+                    </button>
+                </div>
+            </div>
+
+            <!-- Loader and Error Message -->
+            <div id="loader" class="hidden flex-col items-center justify-center my-6">
+                <div class="loader"></div>
+                <p class="text-gray-600 mt-2">Extracting information, please wait...</p>
+            </div>
+            <div id="error-message" class="hidden text-red-500 text-center my-4"></div>
+
+            <!-- Extracted Information -->
+            <div id="result-section" class="hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">Extracted Information</h2>
+                <form id="edit-form" class="space-y-4 p-4 bg-gray-50 rounded-lg">
+                    <!-- Form fields will be inserted here by JavaScript -->
+                </form>
+                 <div class="text-center mt-6">
+                    <button id="save-btn" class="btn bg-green-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-green-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                        Save to Log
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Logged Data Section -->
+        <div id="log-section" class="mt-12 scanner-card">
+             <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">Logged Luggage Tags</h2>
+             <div id="log-loader" class="flex-col items-center justify-center my-6">
+                <div class="loader"></div>
+                <p class="text-gray-600 mt-2">Loading logs...</p>
+            </div>
+             <div id="log-empty" class="hidden text-center text-gray-500 py-8">
+                No luggage tags have been logged yet.
+             </div>
+            <div id="log-table-container" class="hidden table-responsive">
+                <table class="min-w-full divide-y divide-gray-200">
+                    <thead class="bg-gray-50">
+                        <tr>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Guest Name</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Room</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pieces</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Transfer To</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Barcode</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Logged At</th>
+                            <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="log-table-body" class="bg-white divide-y divide-gray-200">
+                        <!-- Logged data rows -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Camera Modal -->
+    <div id="camera-modal" class="modal-overlay hidden">
+        <div class="modal-content w-full max-w-2xl">
+            <h3 class="text-2xl font-bold mb-4 text-center">Camera Capture</h3>
+            <div id="camera-view" class="relative bg-gray-900 rounded-lg overflow-hidden">
+                <video id="video-element" class="w-full h-auto" playsinline autoplay></video>
+                <canvas id="canvas-element" class="hidden absolute top-0 left-0 w-full h-full"></canvas>
+            </div>
+            
+            <div id="adjustment-controls" class="mt-4 hidden">
+                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="brightness" class="block text-sm font-medium text-gray-700">Brightness</label>
+                        <input type="range" id="brightness" min="50" max="150" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                    <div>
+                        <label for="contrast" class="block text-sm font-medium text-gray-700">Contrast</label>
+                        <input type="range" id="contrast" min="50" max="150" value="100" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                    </div>
+                </div>
+            </div>
+
+            <div id="camera-buttons" class="mt-6 flex flex-wrap justify-center gap-4">
+                <button id="capture-btn" class="btn bg-red-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-red-600">Capture</button>
+                <button id="recapture-btn" class="btn bg-yellow-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-yellow-600 hidden">Recapture</button>
+                <button id="use-photo-btn" class="btn bg-green-500 text-white font-bold py-2 px-6 rounded-lg shadow-md hover:bg-green-600 hidden">Use This Photo</button>
+                <button id="cancel-camera-btn" class="btn bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-lg shadow-md hover:bg-gray-300">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, deleteDoc, serverTimestamp, setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- UI Elements ---
+        const imageUpload = document.getElementById('image-upload');
+        const fileNameEl = document.getElementById('file-name');
+        const extractBtn = document.getElementById('extract-btn');
+        const clearBtn = document.getElementById('clear-btn');
+        const saveBtn = document.getElementById('save-btn');
+        const loader = document.getElementById('loader');
+        const errorMessage = document.getElementById('error-message');
+        const resultSection = document.getElementById('result-section');
+        const editForm = document.getElementById('edit-form');
+        const logLoader = document.getElementById('log-loader');
+        const logEmpty = document.getElementById('log-empty');
+        const logTableContainer = document.getElementById('log-table-container');
+        const logTableBody = document.getElementById('log-table-body');
+        
+        // --- Camera Elements ---
+        const cameraBtn = document.getElementById('camera-btn');
+        const cameraModal = document.getElementById('camera-modal');
+        const videoElement = document.getElementById('video-element');
+        const canvasElement = document.getElementById('canvas-element');
+        const captureBtn = document.getElementById('capture-btn');
+        const recaptureBtn = document.getElementById('recapture-btn');
+        const usePhotoBtn = document.getElementById('use-photo-btn');
+        const cancelCameraBtn = document.getElementById('cancel-camera-btn');
+        const adjustmentControls = document.getElementById('adjustment-controls');
+        const brightnessSlider = document.getElementById('brightness');
+        const contrastSlider = document.getElementById('contrast');
+
+        let file = null;
+        let extractedData = null;
+        let stream = null;
+        let photoTimestamp = null;
+        
+        // --- Firebase Setup ---
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : { apiKey: "YOUR_FALLBACK_API_KEY" };
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        let db, auth, userId;
+        
+        async function setupFirebase() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('debug');
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        console.log("User is signed in with uid:", user.uid);
+                        userId = user.uid;
+                        loadLogs();
+                    } else {
+                        console.log("User is not signed in. Attempting to sign in.");
+                        try {
+                            if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                await signInWithCustomToken(auth, __initial_auth_token);
+                            } else {
+                                await signInAnonymously(auth);
+                            }
+                        } catch (error) {
+                            console.error("Sign-in failed:", error);
+                            showError("Could not connect to the application service.");
+                        }
+                    }
+                });
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+                showError("Application failed to initialize.");
+            }
+        }
+        
+        // --- State Management ---
+        function resetState() {
+            file = null;
+            extractedData = null;
+            photoTimestamp = null;
+            imageUpload.value = '';
+            fileNameEl.textContent = 'PNG, JPG, GIF up to 10MB';
+            resultSection.classList.add('hidden');
+            editForm.innerHTML = '';
+            extractBtn.disabled = true;
+            saveBtn.disabled = true;
+            hideLoader();
+            hideError();
+        }
+
+        // --- UI Updates ---
+        const showLoader = () => loader.classList.remove('hidden');
+        const hideLoader = () => loader.classList.add('hidden');
+        const showError = (msg) => {
+            errorMessage.textContent = msg;
+            errorMessage.classList.remove('hidden');
+        };
+        const hideError = () => errorMessage.classList.add('hidden');
+
+        // --- Event Listeners ---
+        imageUpload.addEventListener('change', (event) => {
+            file = event.target.files[0];
+            if (file) {
+                fileNameEl.textContent = file.name;
+                extractBtn.disabled = false;
+                photoTimestamp = new Date(); // Set timestamp on file select
+            } else {
+                fileNameEl.textContent = 'PNG, JPG, GIF up to 10MB';
+                 extractBtn.disabled = true;
+            }
+        });
+
+        clearBtn.addEventListener('click', resetState);
+
+        extractBtn.addEventListener('click', async () => {
+            if (!file) return;
+            hideError();
+            showLoader();
+            resultSection.classList.add('hidden');
+            extractBtn.disabled = true;
+
+            try {
+                const base64ImageData = await toBase64(file);
+                const result = await callGeminiAPI(base64ImageData);
+                
+                // Add timestamp to the extracted data
+                result.captureTimestamp = photoTimestamp ? photoTimestamp.toISOString() : new Date().toISOString();
+
+                extractedData = result;
+                displayEditableForm(result);
+                saveBtn.disabled = false;
+            } catch (error) {
+                console.error('Extraction failed:', error);
+                showError('Failed to extract information. Please try another image.');
+                extractedData = null;
+            } finally {
+                hideLoader();
+                extractBtn.disabled = false;
+            }
+        });
+        
+        saveBtn.addEventListener('click', async () => {
+             if (!userId) return;
+             saveBtn.disabled = true;
+             saveBtn.textContent = 'Saving...';
+
+            // Gather data from the form fields
+            const dataToSave = {
+                guestName: document.getElementById('edit-guestName').value,
+                roomNumber: document.getElementById('edit-roomNumber').value,
+                numberOfPieces: document.getElementById('edit-numberOfPieces').value,
+                transferTo: document.getElementById('edit-transferTo').value,
+                location: document.getElementById('edit-location').value,
+                barcode: document.getElementById('edit-barcode').value,
+                captureTimestamp: document.getElementById('edit-captureTimestamp').value,
+                loggedAt: serverTimestamp()
+            };
+
+             try {
+                const docRef = await addDoc(collection(db, `/artifacts/${appId}/users/${userId}/luggageTags`), dataToSave);
+                 console.log("Document written with ID: ", docRef.id);
+                 resetState(); // Clear form after successful save
+             } catch (e) {
+                 console.error("Error adding document: ", e);
+                 showError("Failed to save the log. Please try again.");
+             } finally {
+                saveBtn.disabled = false;
+                saveBtn.textContent = 'Save to Log';
+             }
+        });
+
+        // --- Camera Logic ---
+        cameraBtn.addEventListener('click', async () => {
+            cameraModal.classList.remove('hidden');
+            try {
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    stream = await navigator.mediaDevices.getUserMedia({ 
+                        video: { facingMode: 'environment' } // Prefer rear camera
+                    });
+                    videoElement.srcObject = stream;
+                    videoElement.classList.remove('hidden');
+                    canvasElement.classList.add('hidden');
+                    captureBtn.classList.remove('hidden');
+                    recaptureBtn.classList.add('hidden');
+                    usePhotoBtn.classList.add('hidden');
+                    adjustmentControls.classList.add('hidden');
+                } else {
+                    throw new Error('Camera not supported');
+                }
+            } catch (err) {
+                console.error("Error accessing camera:", err);
+                showError("Could not access the camera. Please check permissions.");
+                closeCamera();
+            }
+        });
+
+        function closeCamera() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            cameraModal.classList.add('hidden');
+        }
+
+        cancelCameraBtn.addEventListener('click', closeCamera);
+
+        captureBtn.addEventListener('click', () => {
+            canvasElement.width = videoElement.videoWidth;
+            canvasElement.height = videoElement.videoHeight;
+            applyFiltersAndDraw();
+            photoTimestamp = new Date(); // Set timestamp on capture
+            
+            videoElement.classList.add('hidden');
+            canvasElement.classList.remove('hidden');
+            captureBtn.classList.add('hidden');
+            recaptureBtn.classList.remove('hidden');
+            usePhotoBtn.classList.remove('hidden');
+            adjustmentControls.classList.remove('hidden');
+        });
+        
+        recaptureBtn.addEventListener('click', () => {
+            videoElement.classList.remove('hidden');
+            canvasElement.classList.add('hidden');
+            captureBtn.classList.remove('hidden');
+            recaptureBtn.classList.add('hidden');
+            usePhotoBtn.classList.add('hidden');
+            adjustmentControls.classList.add('hidden');
+            brightnessSlider.value = 100;
+            contrastSlider.value = 100;
+        });
+
+        usePhotoBtn.addEventListener('click', () => {
+            canvasElement.toBlob(blob => {
+                file = new File([blob], "captured-photo.jpg", { type: "image/jpeg" });
+                fileNameEl.textContent = file.name;
+                extractBtn.disabled = false;
+                closeCamera();
+            }, 'image/jpeg', 0.95);
+        });
+
+        brightnessSlider.addEventListener('input', applyFiltersAndDraw);
+        contrastSlider.addEventListener('input', applyFiltersAndDraw);
+
+        function applyFiltersAndDraw() {
+            const context = canvasElement.getContext('2d');
+            const brightness = brightnessSlider.value;
+            const contrast = contrastSlider.value;
+            context.filter = `brightness(${brightness}%) contrast(${contrast}%)`;
+            context.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+        }
+
+        // --- Gemini API Call ---
+        async function callGeminiAPI(base64ImageData) {
+            const apiKey = ""; // Canvas will provide the key
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            const systemPrompt = `You are an expert at reading handwritten and printed text from images of luggage tags. Your task is to analyze the provided image and extract specific pieces of information.
+
+            Return the extracted data ONLY as a JSON object with the following keys: "guestName", "roomNumber", "numberOfPieces", "transferTo", "location", "barcode".
+
+            - guestName: Extract the handwritten guest name.
+            - roomNumber: Extract the handwritten room number.
+            - numberOfPieces: Extract the handwritten number of pieces.
+            - transferTo: Extract the handwritten value from the 'CAST #' or 'TRANSFER TO' box.
+            - location: Extract the handwritten value from the 'PICK-UP TIME' box.
+            - barcode: Extract the printed barcode number (e.g., 'LG58912986').
+
+            If any piece of information is missing, blank, or unreadable, its value in the JSON should be the string "Not Provided".
+
+            Example output format:
+            {
+              "guestName": "Smith",
+              "roomNumber": "9120",
+              "numberOfPieces": "10",
+              "transferTo": "B4",
+              "location": "15C",
+              "barcode": "LG58912986"
+            }`;
+
+            const payload = {
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                },
+                contents: [
+                    {
+                        role: "user",
+                        parts: [
+                            { text: "Extract the information from this luggage tag." },
+                            {
+                                inlineData: {
+                                    mimeType: file.type,
+                                    data: base64ImageData
+                                }
+                            }
+                        ]
+                    }
+                ],
+                generationConfig: {
+                  responseMimeType: "application/json",
+                }
+            };
+            
+            const response = await fetch(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`API call failed with status: ${response.status}`);
+            }
+
+            const result = await response.json();
+            
+            if (result.candidates && result.candidates[0].content && result.candidates[0].content.parts[0].text) {
+                const jsonText = result.candidates[0].content.parts[0].text;
+                return JSON.parse(jsonText);
+            } else {
+                console.error("Unexpected API response structure:", result);
+                throw new Error("Could not parse the response from the AI model.");
+            }
+        }
+        
+        // --- Data Handling & Display ---
+        function displayEditableForm(data) {
+            editForm.innerHTML = ''; // Clear previous form
+            const fields = {
+                'guestName': { label: 'Guest Name', value: data.guestName, type: 'text' },
+                'roomNumber': { label: 'Room Number', value: data.roomNumber, type: 'text' },
+                'numberOfPieces': { label: 'Number of Pieces', value: data.numberOfPieces, type: 'text' },
+                'transferTo': { label: 'Transfer To', value: data.transferTo, type: 'text' },
+                'location': { label: 'Location', value: data.location, type: 'text' },
+                'barcode': { label: 'Barcode', value: data.barcode, type: 'text' },
+                'captureTimestamp': { label: 'Date & Time', value: new Date(data.captureTimestamp).toLocaleString(), type: 'text' }
+            };
+
+            for (const [key, field] of Object.entries(fields)) {
+                const formRow = `
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-2 items-center">
+                        <label for="edit-${key}" class="text-sm font-medium text-gray-800">${field.label}</label>
+                        <input type="${field.type}" id="edit-${key}" value="${field.value || 'Not Provided'}" 
+                               class="col-span-1 md:col-span-2 mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50 p-2">
+                    </div>
+                `;
+                editForm.insertAdjacentHTML('beforeend', formRow);
+            }
+            resultSection.classList.remove('hidden');
+        }
+
+        function loadLogs() {
+            if (!userId) return;
+            const logCollection = collection(db, `/artifacts/${appId}/users/${userId}/luggageTags`);
+
+            onSnapshot(logCollection, (snapshot) => {
+                logLoader.style.display = 'none';
+                if (snapshot.empty) {
+                    logEmpty.classList.remove('hidden');
+                    logTableContainer.classList.add('hidden');
+                } else {
+                    logEmpty.classList.add('hidden');
+                    logTableContainer.classList.remove('hidden');
+                    logTableBody.innerHTML = '';
+                    snapshot.docs.forEach(doc => {
+                        const log = doc.data();
+                        const loggedAtTimestamp = log.loggedAt ? log.loggedAt.toDate().toLocaleString() : 'N/A';
+                        const captureTimestamp = log.captureTimestamp ? new Date(log.captureTimestamp).toLocaleString() : 'N/A';
+                        const row = document.createElement('tr');
+                        row.innerHTML = `
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-800">${log.guestName || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.roomNumber || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.numberOfPieces || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.transferTo || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${log.location || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 font-mono">${log.barcode || 'N/A'}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${captureTimestamp}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${loggedAtTimestamp}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <button data-id="${doc.id}" class="delete-btn text-red-600 hover:text-red-900">Delete</button>
+                            </td>
+                        `;
+                        logTableBody.appendChild(row);
+                    });
+                }
+            }, (error) => {
+                console.error("Error fetching logs:", error);
+                showError("Could not load saved logs.");
+                logLoader.style.display = 'none';
+            });
+        }
+        
+        // --- Firestore Delete Action ---
+        logTableBody.addEventListener('click', async (e) => {
+            if (e.target.classList.contains('delete-btn')) {
+                const docId = e.target.dataset.id;
+                if (docId && userId) {
+                    try {
+                        await deleteDoc(doc(db, `/artifacts/${appId}/users/${userId}/luggageTags`, docId));
+                        console.log(`Document ${docId} deleted`);
+                    } catch (error) {
+                        console.error("Error deleting document: ", error);
+                        showError("Failed to delete the log entry.");
+                    }
+                }
+            }
+        });
+
+        // --- Utility Functions ---
+        function toBase64(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.readAsDataURL(file);
+                reader.onload = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = error => reject(error);
+            });
+        }
+
+        // --- Initial Load ---
+        resetState();
+        setupFirebase();
+
+    </script>
+</body>
+</html>
+
+
+
